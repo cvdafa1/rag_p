@@ -45,6 +45,44 @@ class RetrieveRequest(BaseModel):
 
 
 # ============================================================
+# 共享逻辑
+# ============================================================
+
+async def retrieve_knowledge(
+    question: str,
+    top_k: int = 5,
+    distance_threshold: float = 0.55,
+) -> dict:
+    """检索知识库并组装结果（供 REST /retrieve 与 MCP 工具共用）。
+
+    返回结构与 /api/v1/retrieve 响应一致：
+    {"query": question, "results": [...], "total": len(results)}
+    """
+    question_vec = await embed_text(question)
+    result = query_similar(question_vec, top_k, distance_threshold)
+
+    items = []
+    for i, (doc, meta, dist) in enumerate(zip(
+        result["documents"][0],
+        result["metadatas"][0],
+        result["distances"][0],
+    )):
+        items.append({
+            "rank": i + 1,
+            "content": doc,
+            "source": meta.get("source", ""),
+            "chapter": meta.get("chapter", ""),
+            "distance": round(dist, 4),
+        })
+
+    return {
+        "query": question,
+        "results": items,
+        "total": len(items),
+    }
+
+
+# ============================================================
 # 端点
 # ============================================================
 
@@ -113,27 +151,6 @@ async def retrieve_only(req: RetrieveRequest):
     import traceback
     from fastapi import HTTPException
     try:
-        question_vec = await embed_text(req.question)
-        result = query_similar(question_vec, req.top_k, req.distance_threshold)
+        return await retrieve_knowledge(req.question, req.top_k, req.distance_threshold)
     except Exception:
         raise HTTPException(status_code=500, detail="RETRIEVE FAILED: " + traceback.format_exc())
-
-    items = []
-    for i, (doc, meta, dist) in enumerate(zip(
-        result["documents"][0],
-        result["metadatas"][0],
-        result["distances"][0],
-    )):
-        items.append({
-            "rank": i + 1,
-            "content": doc,
-            "source": meta.get("source", ""),
-            "chapter": meta.get("chapter", ""),
-            "distance": round(dist, 4),
-        })
-
-    return {
-        "query": req.question,
-        "results": items,
-        "total": len(items),
-    }

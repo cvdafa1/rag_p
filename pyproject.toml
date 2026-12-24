@@ -12,6 +12,7 @@ dependencies = [
     "langchain>=1.5.2",
     "langchain-core>=1.8.4",
     "langchain-openai>=1.8.5",
+    "mcp>=2.4.1",
     "modelscope>=1.40.3",
     "numpy>=2.5.5",
     "pydantic>=2.14.4",
