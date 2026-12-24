@@ -40,8 +40,8 @@ class AskResponse(BaseModel):
 
 class RetrieveRequest(BaseModel):
     question: str
-    top_k: int | None = None
-    distance_threshold: float | None = None
+    top_k: int = 5
+    distance_threshold: float=0.55
 
 
 # ============================================================
@@ -59,12 +59,17 @@ async def ask(req: AskRequest):
     3. 从 PG 补充文档详情
     4. 调 DeepSeek 生成回答
     """
-    # ---- Step 1: 问题编码 ----
-    question_vec = await embed_text(req.question)
+    import traceback
+    from fastapi import HTTPException
+    try:
+        # ---- Step 1: 问题编码 ----
+        question_vec = await embed_text(req.question)
 
-    # ---- Step 2: 向量检索 ----
-    top_k = req.top_k
-    result = query_similar(question_vec, top_k, req.distance_threshold)
+        # ---- Step 2: 向量检索 ----
+        top_k = req.top_k
+        result = query_similar(question_vec, top_k, req.distance_threshold)
+    except Exception:
+        raise HTTPException(status_code=500, detail="ASK FAILED: " + traceback.format_exc())
 
     ids = result["ids"][0]
     documents = result["documents"][0]
@@ -105,8 +110,13 @@ async def retrieve_only(req: RetrieveRequest):
     调试用：只检索，不调 LLM
     方便验证 embedding + Chroma 检索质量
     """
-    question_vec = await embed_text(req.question)
-    result = query_similar(question_vec, req.top_k, req.distance_threshold)
+    import traceback
+    from fastapi import HTTPException
+    try:
+        question_vec = await embed_text(req.question)
+        result = query_similar(question_vec, req.top_k, req.distance_threshold)
+    except Exception:
+        raise HTTPException(status_code=500, detail="RETRIEVE FAILED: " + traceback.format_exc())
 
     items = []
     for i, (doc, meta, dist) in enumerate(zip(

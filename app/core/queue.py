@@ -1,5 +1,6 @@
 import json
 import redis.asyncio as redis
+from redis.asyncio import Redis
 from app.config import config
 import logging
 import asyncio
